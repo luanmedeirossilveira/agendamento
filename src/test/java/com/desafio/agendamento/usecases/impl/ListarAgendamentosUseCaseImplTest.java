@@ -2,6 +2,7 @@ package com.desafio.agendamento.usecases.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,6 +20,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.desafio.agendamento.entities.Agendamento;
 import com.desafio.agendamento.entities.StatusAgendamento;
+import com.desafio.agendamento.entities.pagination.PaginaResultado;
+import com.desafio.agendamento.entities.pagination.PaginacaoQuery;
 import com.desafio.agendamento.usecases.ports.out.AgendamentoRepositoryPort;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,6 +32,8 @@ class ListarAgendamentosUseCaseImplTest {
 
     @InjectMocks
     private ListarAgendamentosUseCaseImpl useCase;
+
+    private final PaginacaoQuery paginacao = new PaginacaoQuery(0, 20);
 
     private Agendamento agendamentoComStatus(StatusAgendamento status) {
         return Agendamento.reconstituir(
@@ -41,31 +46,47 @@ class ListarAgendamentosUseCaseImplTest {
                 LocalDateTime.now());
     }
 
+    private PaginaResultado<Agendamento> pagina(List<Agendamento> conteudo) {
+        return new PaginaResultado<>(conteudo, 0, 20, conteudo.size(), 1);
+    }
+
     @Test
     @DisplayName("deve listar todos os agendamentos quando o filtro é nulo")
     void deveListarTodosSemFiltro() {
-        List<Agendamento> todos = List.of(
+        PaginaResultado<Agendamento> todos = pagina(List.of(
                 agendamentoComStatus(StatusAgendamento.PENDENTE),
-                agendamentoComStatus(StatusAgendamento.CONFIRMADO));
-        when(repository.listarTodos()).thenReturn(todos);
+                agendamentoComStatus(StatusAgendamento.CONFIRMADO)));
+        when(repository.listarTodos(paginacao)).thenReturn(todos);
 
-        List<Agendamento> resultado = useCase.listar(null);
+        PaginaResultado<Agendamento> resultado = useCase.listar(null, paginacao);
 
         assertThat(resultado).isEqualTo(todos);
-        verify(repository).listarTodos();
-        verify(repository, never()).listarPorStatus(any());
+        verify(repository).listarTodos(paginacao);
+        verify(repository, never()).listarPorStatus(any(), any());
     }
 
     @Test
     @DisplayName("deve filtrar por status quando o filtro é informado")
     void deveFiltrarPorStatus() {
-        List<Agendamento> confirmados = List.of(agendamentoComStatus(StatusAgendamento.CONFIRMADO));
-        when(repository.listarPorStatus(StatusAgendamento.CONFIRMADO)).thenReturn(confirmados);
+        PaginaResultado<Agendamento> confirmados =
+                pagina(List.of(agendamentoComStatus(StatusAgendamento.CONFIRMADO)));
+        when(repository.listarPorStatus(StatusAgendamento.CONFIRMADO, paginacao)).thenReturn(confirmados);
 
-        List<Agendamento> resultado = useCase.listar(StatusAgendamento.CONFIRMADO);
+        PaginaResultado<Agendamento> resultado = useCase.listar(StatusAgendamento.CONFIRMADO, paginacao);
 
         assertThat(resultado).isEqualTo(confirmados);
-        verify(repository).listarPorStatus(StatusAgendamento.CONFIRMADO);
-        verify(repository, never()).listarTodos();
+        verify(repository).listarPorStatus(StatusAgendamento.CONFIRMADO, paginacao);
+        verify(repository, never()).listarTodos(any());
+    }
+
+    @Test
+    @DisplayName("deve propagar a paginação recebida para o repositório")
+    void devePropagarPaginacao() {
+        PaginacaoQuery outraPagina = new PaginacaoQuery(2, 5);
+        when(repository.listarTodos(eq(outraPagina))).thenReturn(pagina(List.of()));
+
+        useCase.listar(null, outraPagina);
+
+        verify(repository).listarTodos(outraPagina);
     }
 }

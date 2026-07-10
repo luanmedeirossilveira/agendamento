@@ -20,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.desafio.agendamento.entities.Agendamento;
 import com.desafio.agendamento.entities.StatusAgendamento;
 import com.desafio.agendamento.usecases.ports.in.CriarAgendamentoUseCase.CriarAgendamentoCommand;
+import com.desafio.agendamento.usecases.ports.out.AgendamentoEventPublisher;
 import com.desafio.agendamento.usecases.ports.out.AgendamentoRepositoryPort;
 
 @ExtendWith(MockitoExtension.class)
@@ -27,6 +28,9 @@ class CriarAgendamentoUseCaseImplTest {
 
     @Mock
     private AgendamentoRepositoryPort repository;
+
+    @Mock
+    private AgendamentoEventPublisher eventPublisher;
 
     @InjectMocks
     private CriarAgendamentoUseCaseImpl useCase;
@@ -53,6 +57,8 @@ class CriarAgendamentoUseCaseImplTest {
         ArgumentCaptor<Agendamento> captor = ArgumentCaptor.forClass(Agendamento.class);
         verify(repository).salvar(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo(StatusAgendamento.PENDENTE);
+
+        verify(eventPublisher).publicarAgendamentoCriado(resultado);
     }
 
     @Test
@@ -69,6 +75,7 @@ class CriarAgendamentoUseCaseImplTest {
                 .hasMessageContaining("passado");
 
         verify(repository, never()).salvar(any());
+        verify(eventPublisher, never()).publicarAgendamentoCriado(any());
     }
 
     @Test
