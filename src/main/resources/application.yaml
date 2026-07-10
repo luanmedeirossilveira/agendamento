@@ -18,6 +18,22 @@ spring:
     console:
       enabled: true
       path: /h2-console
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+# Configurações do domínio, vinculadas via @ConfigurationProperties
+agendamento:
+  paginacao:
+    tamanho-padrao: 20
+    tamanho-maximo: 100
+  kafka:
+    # Desabilitado por padrão: a aplicação roda sem broker e apenas loga o evento.
+    # Defina como true (com um broker em bootstrap-servers) para publicar
+    enabled: false
+    topico-agendamento-criado: agendamento-criado
 
 springdoc:
   swagger-ui:
