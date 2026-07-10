@@ -1,13 +1,18 @@
 package com.desafio.agendamento.adapters.out.persistence;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 import com.desafio.agendamento.entities.Agendamento;
 import com.desafio.agendamento.entities.StatusAgendamento;
+import com.desafio.agendamento.entities.pagination.PaginaResultado;
+import com.desafio.agendamento.entities.pagination.PaginacaoQuery;
 import com.desafio.agendamento.usecases.ports.out.AgendamentoRepositoryPort;
 
 @Repository
@@ -36,16 +41,28 @@ public class AgendamentoRepositoryAdapter implements AgendamentoRepositoryPort {
     }
 
     @Override
-    public List<Agendamento> listarTodos() {
-        return repository.findAll().stream()
-                .map(mapper::toDomain)
-                .toList();
+    public PaginaResultado<Agendamento> listarTodos(PaginacaoQuery paginacao) {
+        return toPaginaResultado(repository.findAll(toPageable(paginacao)));
     }
 
     @Override
-    public List<Agendamento> listarPorStatus(StatusAgendamento status) {
-        return repository.findByStatus(status).stream()
-                .map(mapper::toDomain)
-                .toList();
+    public PaginaResultado<Agendamento> listarPorStatus(StatusAgendamento status, PaginacaoQuery paginacao) {
+        return toPaginaResultado(repository.findByStatus(status, toPageable(paginacao)));
+    }
+
+    private Pageable toPageable(PaginacaoQuery paginacao) {
+        return PageRequest.of(
+                paginacao.pagina(),
+                paginacao.tamanho(),
+                Sort.by(Sort.Direction.DESC, "criadoEm"));
+    }
+
+    private PaginaResultado<Agendamento> toPaginaResultado(Page<AgendamentoJpaEntity> page) {
+        return new PaginaResultado<>(
+                page.getContent().stream().map(mapper::toDomain).toList(),
+                page.getNumber(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages());
     }
 }

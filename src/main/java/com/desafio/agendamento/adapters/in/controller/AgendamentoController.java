@@ -1,6 +1,5 @@
 package com.desafio.agendamento.adapters.in.controller;
 
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -19,8 +18,12 @@ import com.desafio.agendamento.adapters.in.controller.dto.AgendamentoResponse;
 import com.desafio.agendamento.adapters.in.controller.dto.ApiResponse;
 import com.desafio.agendamento.adapters.in.controller.dto.AtualizarStatusRequest;
 import com.desafio.agendamento.adapters.in.controller.dto.CriarAgendamentoRequest;
+import com.desafio.agendamento.adapters.in.controller.dto.PaginaResponse;
 import com.desafio.agendamento.entities.Agendamento;
 import com.desafio.agendamento.entities.StatusAgendamento;
+import com.desafio.agendamento.entities.pagination.PaginaResultado;
+import com.desafio.agendamento.entities.pagination.PaginacaoQuery;
+import com.desafio.agendamento.frameworks.config.AgendamentoProperties;
 import com.desafio.agendamento.usecases.ports.in.AtualizarStatusAgendamentoUseCase;
 import com.desafio.agendamento.usecases.ports.in.AtualizarStatusAgendamentoUseCase.AtualizarStatusCommand;
 import com.desafio.agendamento.usecases.ports.in.BuscarAgendamentoUseCase;
@@ -42,16 +45,19 @@ public class AgendamentoController {
     private final ListarAgendamentosUseCase listarAgendamentosUseCase;
     private final BuscarAgendamentoUseCase buscarAgendamentoUseCase;
     private final AtualizarStatusAgendamentoUseCase atualizarStatusAgendamentoUseCase;
+    private final AgendamentoProperties properties;
 
     public AgendamentoController(
             CriarAgendamentoUseCase criarAgendamentoUseCase,
             ListarAgendamentosUseCase listarAgendamentosUseCase,
             BuscarAgendamentoUseCase buscarAgendamentoUseCase,
-            AtualizarStatusAgendamentoUseCase atualizarStatusAgendamentoUseCase) {
+            AtualizarStatusAgendamentoUseCase atualizarStatusAgendamentoUseCase,
+            AgendamentoProperties properties) {
         this.criarAgendamentoUseCase = criarAgendamentoUseCase;
         this.listarAgendamentosUseCase = listarAgendamentosUseCase;
         this.buscarAgendamentoUseCase = buscarAgendamentoUseCase;
         this.atualizarStatusAgendamentoUseCase = atualizarStatusAgendamentoUseCase;
+        this.properties = properties;
     }
 
     @Operation(
@@ -81,20 +87,35 @@ public class AgendamentoController {
 
     @Operation(
             summary = "Listar agendamentos",
-            description = "Lista todos os agendamentos, com filtro opcional por status.")
+            description = "Lista os agendamentos de forma paginada, com filtro opcional por status. "
+                    + "Quando 'tamanho' não é informado, usa o padrão configurado; o valor é limitado ao máximo permitido.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200", description = "Lista retornada com sucesso")
     @GetMapping
-    public ResponseEntity<ApiResponse<List<AgendamentoResponse>>> listar(
+    public ResponseEntity<ApiResponse<PaginaResponse<AgendamentoResponse>>> listar(
             @Parameter(description = "Filtra por status (opcional)", example = "PENDENTE")
-            @RequestParam(required = false) StatusAgendamento status) {
+            @RequestParam(required = false) StatusAgendamento status,
+            @Parameter(description = "Índice da página (base 0)", example = "0")
+            @RequestParam(defaultValue = "0") int pagina,
+            @Parameter(description = "Itens por página (opcional; usa o padrão configurado se ausente)", example = "20")
+            @RequestParam(required = false) Integer tamanho) {
 
-        List<AgendamentoResponse> agendamentos = listarAgendamentosUseCase.listar(status).stream()
-                .map(AgendamentoResponse::from)
-                .toList();
+        PaginacaoQuery paginacao = new PaginacaoQuery(Math.max(pagina, 0), resolverTamanho(tamanho));
+
+        PaginaResultado<Agendamento> resultado = listarAgendamentosUseCase.listar(status, paginacao);
+        PaginaResponse<AgendamentoResponse> resposta =
+                PaginaResponse.of(resultado, AgendamentoResponse::from);
 
         return ResponseEntity.ok(
-                ApiResponse.of(agendamentos, "Agendamentos listados com sucesso"));
+                ApiResponse.of(resposta, "Agendamentos listados com sucesso"));
+    }
+
+    private int resolverTamanho(Integer tamanho) {
+        int solicitado = tamanho == null ? properties.paginacao().tamanhoPadrao() : tamanho;
+        if (solicitado < 1) {
+            solicitado = properties.paginacao().tamanhoPadrao();
+        }
+        return Math.min(solicitado, properties.paginacao().tamanhoMaximo());
     }
 
     @Operation(summary = "Buscar agendamento por ID")

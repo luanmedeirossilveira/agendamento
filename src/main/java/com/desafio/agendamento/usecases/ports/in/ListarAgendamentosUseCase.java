@@ -1,11 +1,11 @@
 package com.desafio.agendamento.usecases.ports.in;
 
-import java.util.List;
-
 import com.desafio.agendamento.entities.Agendamento;
 import com.desafio.agendamento.entities.StatusAgendamento;
+import com.desafio.agendamento.entities.pagination.PaginaResultado;
+import com.desafio.agendamento.entities.pagination.PaginacaoQuery;
 
 public interface ListarAgendamentosUseCase {
 
-    List<Agendamento> listar(StatusAgendamento filtroStatus);
+    PaginaResultado<Agendamento> listar(StatusAgendamento filtroStatus, PaginacaoQuery paginacao);
 }
