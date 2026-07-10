@@ -11,14 +11,17 @@ import com.desafio.agendamento.usecases.ports.in.AtualizarStatusAgendamentoUseCa
 import com.desafio.agendamento.usecases.ports.in.BuscarAgendamentoUseCase;
 import com.desafio.agendamento.usecases.ports.in.CriarAgendamentoUseCase;
 import com.desafio.agendamento.usecases.ports.in.ListarAgendamentosUseCase;
+import com.desafio.agendamento.usecases.ports.out.AgendamentoEventPublisher;
 import com.desafio.agendamento.usecases.ports.out.AgendamentoRepositoryPort;
 
 @Configuration
 public class UseCaseConfig {
 
     @Bean
-    CriarAgendamentoUseCase criarAgendamentoUseCase(AgendamentoRepositoryPort repository) {
-        return new CriarAgendamentoUseCaseImpl(repository);
+    CriarAgendamentoUseCase criarAgendamentoUseCase(
+            AgendamentoRepositoryPort repository,
+            AgendamentoEventPublisher eventPublisher) {
+        return new CriarAgendamentoUseCaseImpl(repository, eventPublisher);
     }
 
     @Bean
